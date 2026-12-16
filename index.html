@@ -265,6 +265,11 @@
   .vc .t1 { font-size: 24px; font-weight: 800; }
   .vc .t2 { font-size: 15px; color: #B9B2C8; max-width: 360px; line-height: 1.4; }
   .vc .by { font-size: 13px; color: #9C90B8; margin-top: 18px; }
+  .copia { width: 100%; height: 56px; border-radius: 18px; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 17px; font-weight: 800; color: #E9E3F6; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.22); }
+  .cp-t { font-size: 15px; line-height: 1.45; color: #CFC6E4; margin: 0; }
+  .cp-n { font-size: 14px; color: #9C90B8; margin: 0; }
+  .cp-ok { min-height: 20px; font-size: 15px; font-weight: 700; color: #7FE3A8; }
+  .cp-ok a { text-decoration: underline; }
 </style>
 </head>
 <body>
@@ -552,8 +557,73 @@
         '<div class="preg">¿Qué quieres hacer?</div>' +
         '<a class="grande rojo" href="#/nuevo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Nuevo evento</a>' +
         '<a class="grande morado" href="#/eventos"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Mis eventos</a>' +
-        '<div class="pie"><span>versión 4A2</span><span>By UlisesFederico</span></div>' +
+        '<a class="copia" href="#/copia"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Copia de seguridad</a>' +
+        '<div class="pie"><span>versión 4C</span><span>By UlisesFederico</span></div>' +
       '</div>';
+  }
+
+  /* ---------- copia de seguridad (archivo en el aparato) ---------- */
+  function vCopia() {
+    var n = leer().length;
+    app.innerHTML =
+      '<div class="pant">' +
+        '<div class="barra"><a class="lado" href="#/menu">‹ Menú</a><h1>Copia de seguridad</h1><div class="lado der"></div></div>' +
+        '<p class="cp-t">Tus eventos se guardan solo en este aparato. Guarda una copia en un archivo por si cambias de aparato o se borran los datos. También sirve para pasar tus eventos de la tablet al celular.</p>' +
+        '<p class="cp-n" id="cpN">Ahora tienes ' + n + (n === 1 ? ' evento.' : ' eventos.') + '</p>' +
+        '<button type="button" class="grande rojo" id="cpGuardar" style="height:64px;font-size:20px;border:0">Guardar copia</button>' +
+        '<label class="grande morado" style="height:64px;font-size:20px;cursor:pointer">Restaurar copia<input type="file" id="cpArch" style="display:none"></label>' +
+        '<div class="err" id="cpErr" role="alert"></div><div class="cp-ok" id="cpOk"></div>' +
+      '</div>';
+    var $ = function (id) { return document.getElementById(id); };
+    $('cpGuardar').addEventListener('click', function () {
+      var arr = leer();
+      if (!arr.length) { $('cpErr').textContent = 'Todavía no tienes eventos para guardar.'; $('cpOk').textContent = ''; return; }
+      var d = new Date(), nom = 'MyCountDown-copia-' + d.getFullYear() + '-' + dos(d.getMonth() + 1) + '-' + dos(d.getDate()) + '.json';
+      var blob = new Blob([JSON.stringify({ app: 'MyCountDown', version: 1, fecha: d.toISOString(), eventos: arr })], { type: 'application/json' });
+      var url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = nom; document.body.appendChild(a); a.click();
+      setTimeout(function () { document.body.removeChild(a); URL.revokeObjectURL(url); }, 1500);
+      $('cpErr').textContent = ''; $('cpOk').textContent = 'Listo. Se guardó "' + nom + '" en tus Descargas.';
+    });
+    $('cpArch').addEventListener('change', function () {
+      var f = this.files && this.files[0]; this.value = '';
+      if (!f) return;
+      $('cpErr').textContent = ''; $('cpOk').textContent = '';
+      var fr = new FileReader();
+      fr.onerror = function () { $('cpErr').textContent = 'No pude leer ese archivo.'; };
+      fr.onload = function () {
+        var ev = leerCopia(fr.result);
+        if (!ev) { $('cpErr').textContent = 'Ese archivo no es una copia de MyCountDown.'; return; }
+        if (!ev.length) { $('cpErr').textContent = 'La copia no tiene eventos.'; return; }
+        if (!confirm('La copia tiene ' + ev.length + (ev.length === 1 ? ' evento' : ' eventos') + '. Se sumarán a los que ya tienes (si alguno ya existe, se reemplaza por el de la copia). ¿Continuar?')) return;
+        var arr = leer();
+        ev.forEach(function (e) {
+          var hecho = false;
+          for (var i = 0; i < arr.length; i++) if (arr[i].id === e.id) { arr[i] = e; hecho = true; }
+          if (!hecho) arr.push(e);
+        });
+        if (!guardar(arr)) { $('cpErr').textContent = 'No se pudo guardar: no hay espacio suficiente en este aparato.'; return; }
+        $('cpOk').innerHTML = 'Listo: ' + ev.length + (ev.length === 1 ? ' evento restaurado.' : ' eventos restaurados.') + ' <a href="#/eventos">Ver mis eventos</a>';
+        $('cpN').textContent = 'Ahora tienes ' + arr.length + (arr.length === 1 ? ' evento.' : ' eventos.');
+      };
+      fr.readAsText(f);
+    });
+  }
+  /* valida y limpia una copia; devuelve la lista o null si no sirve */
+  function leerCopia(txt) {
+    var o; try { o = JSON.parse(txt); } catch (e) { return null; }
+    if (!o || o.app !== 'MyCountDown' || !Array.isArray(o.eventos)) return null;
+    var fotoOk = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/, out = [];
+    o.eventos.forEach(function (e) {
+      if (!e || typeof e.id !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(e.id)) return;
+      if (typeof e.nombre !== 'string' || !e.nombre.trim() || typeof e.fecha !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(e.fecha)) return;
+      var r = { id: e.id, nombre: e.nombre.slice(0, 40), fecha: e.fecha, hora: (typeof e.hora === 'string' && /^\d{2}:\d{2}$/.test(e.hora)) ? e.hora : '',
+        modelo: MODELOS.some(function (m) { return m[0] === e.modelo; }) ? e.modelo : 'Clásico',
+        foto: (typeof e.foto === 'string' && fotoOk.test(e.foto)) ? e.foto : null, creado: typeof e.creado === 'number' ? e.creado : Date.now() };
+      if (isNaN(objetivo(r).getTime())) return;
+      out.push(r);
+    });
+    return out;
   }
 
   function vEventos() {
@@ -874,6 +944,7 @@
     if (h === '#/menu') return vMenu();
     if (h === '#/nuevo') return vForm(null);
     if (h === '#/eventos') return vEventos();
+    if (h === '#/copia') return vCopia();
     if (h.indexOf('#/c/') === 0) { var cid = ''; try { cid = decodeURIComponent(h.slice(4)); } catch (x) {} return vCompartido(cid); }
     if (h.indexOf('#/ver/') === 0) {
       var vid = decodeURIComponent(h.slice(6));
