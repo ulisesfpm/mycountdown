@@ -1,6 +1,6 @@
 // Guarda los archivos de la app para que abra sin internet.
 // Cada vez que cambies la app, sube el número de VERSION.
-const VERSION = 'mycd-v4';
+const VERSION = 'mycd-v5';
 const ARCHIVOS = [
   './',
   'index.html',

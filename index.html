@@ -224,6 +224,13 @@
   .m-verde .bt { background: rgba(0,0,0,.4); border-color: rgba(255,255,255,.4); opacity: 0; pointer-events: none; }
   .m-verde.ver .bt { opacity: 1; pointer-events: auto; }
 
+  /* Pantalla verde: contorno oscuro delgado en todas las letras blancas y bordes, para que no se pierdan con luces del video de fondo */
+  .m-verde .k-falt, .m-verde .k-lbl, .m-verde .k-plbl, .m-verde .k-p1, .m-verde .k-fe { text-shadow: -2px 0 #000, 2px 0 #000, 0 -2px #000, 0 2px #000, -1.5px -1.5px #000, 1.5px -1.5px #000, -1.5px 1.5px #000, 1.5px 1.5px #000, 0 3px 4px rgba(0,0,0,.6); }
+  .m-verde .k-num, .m-verde .k-pnum { -webkit-text-stroke: 5px #000; paint-order: stroke fill; }
+  .m-verde .k-ttl { -webkit-text-stroke: 3px #000; paint-order: stroke fill; }
+  .m-verde .k-bx { box-shadow: 0 0 0 2px #000, inset 0 0 0 2px #000, 0 9px 0 #8A8A8A, 0 11px 0 #000; }
+  .m-verde .k-sm { box-shadow: 0 0 0 2px #000, inset 0 0 0 2px #000, 0 6px 0 #8A8A8A, 0 8px 0 #000; }
+
   .hoy { position: fixed; inset: 0; z-index: 5; overflow: hidden; background: #1A0D12; color: #fff; }
   .hoy .cf { position: absolute; top: 0; width: 10px; height: 16px; border-radius: 2px; animation: cf 6s linear infinite; }
   @keyframes cf { 0% { transform: translateY(-40px) rotate(0deg); } 100% { transform: translateY(110vh) rotate(540deg); } }
@@ -326,7 +333,7 @@
         '<div class="preg">¿Qué quieres hacer?</div>' +
         '<a class="grande rojo" href="#/nuevo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Nuevo evento</a>' +
         '<a class="grande morado" href="#/eventos"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Mis eventos</a>' +
-        '<div class="pie"><span>versión 3B</span><span>By UlisesFederico</span></div>' +
+        '<div class="pie"><span>versión 3C</span><span>By UlisesFederico</span></div>' +
       '</div>';
   }
 
