@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>MyCountDown</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1B1030">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  html, body { margin: 0; height: 100%; background: #1B1030; color: #fff; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+  .pantalla { min-height: 100%; box-sizing: border-box; padding: 24px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; text-align: center; background: radial-gradient(circle at 20% 10%, #3A2266 0%, #1B1030 60%); overflow: hidden; }
+  h1 { margin: 0; font-size: 34px; letter-spacing: 1px; color: #F0C464; text-shadow: 1px 1px 0 #D9A84A, 2px 2px 0 #B98A35, 3px 3px 0 #986E24, 4px 4px 0 #7A5416, 6px 12px 14px rgba(0,0,0,0.55); }
+  .sub { font-size: 16px; color: #CFC6E4; }
+  .caja { display: flex; gap: 10px; transform: perspective(700px) rotateX(10deg); }
+  .u { width: 74px; padding: 14px 0 10px; border-radius: 18px; border: 2px solid rgba(255,255,255,0.4); background: linear-gradient(160deg, #3E2A6B 0%, #170D2B 100%); box-shadow: 0 6px 0 #0E0719, 0 16px 22px rgba(0,0,0,0.55), inset 0 2px 0 rgba(255,255,255,0.3); }
+  .u b { display: block; font-size: 34px; line-height: 1; color: #fff; text-shadow: 1px 1px 0 #ddd, 2px 2px 0 #bbb, 3px 3px 0 #999, 4px 8px 8px rgba(0,0,0,0.5); font-variant-numeric: tabular-nums; }
+  .u span { display: block; margin-top: 8px; font-size: 10px; font-weight: 800; letter-spacing: 1px; color: #CFC6E4; }
+  .estado { font-size: 15px; padding: 10px 16px; border-radius: 16px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); }
+  .peq { font-size: 12px; color: #9C90B8; }
+</style>
+</head>
+<body>
+<main class="pantalla">
+  <h1>MyCountDown</h1>
+  <div class="sub">FALTAN para Fin de Año</div>
+  <div class="caja" aria-live="off">
+    <div class="u"><b id="d">00</b><span>DIAS</span></div>
+    <div class="u"><b id="h">00</b><span>HORAS</span></div>
+    <div class="u"><b id="m">00</b><span>MINUTOS</span></div>
+    <div class="u"><b id="s">00</b><span>SEGUNDOS</span></div>
+  </div>
+  <div class="estado" id="estado">Comprobando instalación…</div>
+  <div class="peq">Módulo 1 · esqueleto de prueba · versión 1</div>
+</main>
+<script>
+  // Cuenta regresiva de ejemplo hacia el próximo 1 de enero a las 00:00
+  function objetivo() {
+    var ahora = new Date();
+    return new Date(ahora.getFullYear() + 1, 0, 1, 0, 0, 0);
+  }
+  function dos(n) { return String(n).padStart(2, '0'); }
+  function tick() {
+    var s = Math.max(0, Math.floor((objetivo().getTime() - Date.now()) / 1000));
+    var d = Math.floor(s / 86400); s -= d * 86400;
+    var h = Math.floor(s / 3600); s -= h * 3600;
+    var m = Math.floor(s / 60); s -= m * 60;
+    document.getElementById('d').textContent = dos(d);
+    document.getElementById('h').textContent = dos(h);
+    document.getElementById('m').textContent = dos(m);
+    document.getElementById('s').textContent = dos(s);
+  }
+  tick();
+  setInterval(tick, 1000);
+
+  // Estado de la instalación (para que tú puedas comprobarlo)
+  var estado = document.getElementById('estado');
+  var modo = (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) ? 'Abierta como app instalada ✅' : 'Abierta en el navegador';
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').then(function () {
+      return navigator.serviceWorker.ready;
+    }).then(function () {
+      estado.textContent = modo + ' · Funciona sin internet ✅';
+    }).catch(function () {
+      estado.textContent = modo + ' · Sin modo sin internet ⚠️';
+    });
+  } else {
+    estado.textContent = modo + ' · Este navegador no admite modo sin internet ⚠️';
+  }
+</script>
+</body>
+</html>
