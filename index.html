@@ -241,6 +241,29 @@
   .hoy .abajo { position: absolute; left: 20px; right: 20px; bottom: 24px; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
   .hoy .volver { height: 56px; border-radius: 18px; background: linear-gradient(180deg, #fff 0%, #EDE8F4 100%); box-shadow: 0 7px 0 #A79FB8, 0 18px 26px rgba(0,0,0,.5); color: #2A1A4A; font-size: 18px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
   .hoy .edit2 { height: 36px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 800; color: #F3E3E1; }
+
+  /* compartir */
+  .lienzo button.bt { padding: 0; font: inherit; cursor: pointer; }
+  .lienzo .bt.cmp { right: 76px; }
+  .lienzo .bt.cmp.on::after { content: ''; position: absolute; top: 5px; right: 5px; width: 10px; height: 10px; border-radius: 50%; background: #3DDC84; border: 2px solid rgba(0,0,0,.45); }
+  .sh { position: fixed; inset: 0; z-index: 30; background: rgba(5,3,12,.66); display: flex; align-items: flex-end; justify-content: center; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: #fff; }
+  .sh-c { width: 100%; max-width: 520px; background: #1E1830; border-radius: 26px 26px 0 0; padding: 22px 20px 26px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 -12px 40px rgba(0,0,0,.6); max-height: 92vh; overflow: auto; }
+  .sh-c h2 { margin: 0; font-size: 22px; font-weight: 800; }
+  .sh-c p { margin: 0; font-size: 15px; line-height: 1.4; color: #CFC6E4; }
+  .sh-nom { font-weight: 800; color: #fff; }
+  .sh-in { width: 100%; height: 48px; border-radius: 14px; border: 1px solid #4A3F6B; background: #120E20; color: #fff; padding: 0 12px; font-size: 14px; }
+  .sh-b { height: 54px; border: 0; border-radius: 16px; font-size: 17px; font-weight: 800; color: #fff; cursor: pointer; background: linear-gradient(180deg, #9A74E8 0%, #6B43C4 50%, #52329E 100%); box-shadow: 0 6px 0 #2E1A63, inset 0 2px 0 rgba(255,255,255,.4); }
+  .sh-b.v { background: linear-gradient(180deg, #4FD58E 0%, #1F9F5E 100%); box-shadow: 0 6px 0 #0F5C36, inset 0 2px 0 rgba(255,255,255,.4); }
+  .sh-b:active { transform: translateY(3px); }
+  .sh-b:disabled { opacity: .6; }
+  .sh-l { height: 44px; border: 0; background: none; color: #C9C2D8; font-size: 16px; font-weight: 700; cursor: pointer; }
+  .sh-l.r { color: #FF8A78; }
+  .sh-e { font-size: 14px; font-weight: 700; color: #FF8A78; min-height: 18px; word-break: break-word; }
+  .sh-ok { font-size: 14px; font-weight: 700; color: #7FE3A8; min-height: 18px; }
+  .vc { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; }
+  .vc .t1 { font-size: 24px; font-weight: 800; }
+  .vc .t2 { font-size: 15px; color: #B9B2C8; max-width: 360px; line-height: 1.4; }
+  .vc .by { font-size: 13px; color: #9C90B8; margin-top: 18px; }
 </style>
 </head>
 <body>
@@ -262,6 +285,201 @@
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function dos(n) { return String(n).padStart(2, '0'); }
   function nuevoId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+  /* ---------- compartir (Firebase gratis; solo funciona con internet) ---------- */
+  var FB = { key: 'AIzaSyCNZptxZZCyn6hpRDCHavWI9Ekq-5EBIKI', pid: 'mycountdowns2027' };
+  var CLAVE_AUTH = 'mycd_auth_v1';
+  var CAMPOS = ['owner', 'nombre', 'fecha', 'hora', 'modelo', 'foto', 'creado', 'actualizado'];
+  var epoca = 0, tRef = null, sheetEl = null;
+
+  function FBerr(cod) { var e = new Error(cod); e.cod = cod; return e; }
+  function fbUrl(id) { return 'https://firestore.googleapis.com/v1/projects/' + FB.pid + '/databases/(default)/documents/compartidos' + (id ? '/' + encodeURIComponent(id) : ''); }
+  function pedir(url, op) {
+    op = op || {};
+    var ctl = ('AbortController' in window) ? new AbortController() : null;
+    var t = setTimeout(function () { if (ctl) ctl.abort(); }, 20000);
+    if (ctl) op.signal = ctl.signal;
+    return fetch(url, op).then(function (r) {
+      return r.text().then(function (tx) {
+        clearTimeout(t);
+        var j = null; try { j = tx ? JSON.parse(tx) : null; } catch (e) {}
+        return { ok: r.ok, st: r.status, j: j };
+      });
+    }, function () { clearTimeout(t); throw FBerr('RED'); });
+  }
+  function codigoDe(pre, r) {
+    var e = r.j && r.j.error, m = '';
+    if (e) m = (e.details && e.details[0] && e.details[0].reason) || e.status || e.message || '';
+    return pre + '-' + r.st + (m ? '-' + String(m).replace(/\s+/g, '_').slice(0, 40) : '');
+  }
+  function textoErr(er) { return er && er.cod === 'RED' ? 'No hay internet ahora. Conéctate e inténtalo de nuevo.' : 'No se pudo completar. Código: ' + (er && er.cod ? er.cod : 'desconocido'); }
+  function corto(er) { return er && er.cod === 'RED' ? 'sin internet' : (er && er.cod) || 'error'; }
+  function leerAuth() { try { return JSON.parse(localStorage.getItem(CLAVE_AUTH)) || null; } catch (e) { return null; } }
+  function guardarAuth(a) { try { localStorage.setItem(CLAVE_AUTH, JSON.stringify(a)); } catch (e) {} }
+  function sesion() {
+    var a = leerAuth();
+    if (a && a.id && a.exp > Date.now() + 60000) return Promise.resolve(a);
+    if (a && a.refresh) {
+      return pedir('https://securetoken.googleapis.com/v1/token?key=' + FB.key, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(a.refresh) })
+        .then(function (r) {
+          if (r.ok && r.j && r.j.id_token) {
+            var n = { uid: r.j.user_id, id: r.j.id_token, refresh: r.j.refresh_token, exp: Date.now() + (+r.j.expires_in || 3600) * 1000 };
+            guardarAuth(n); return n;
+          }
+          throw FBerr(codigoDe('REF', r));
+        });
+    }
+    return pedir('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + FB.key, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ returnSecureToken: true }) })
+      .then(function (r) {
+        if (r.ok && r.j && r.j.idToken) {
+          var n = { uid: r.j.localId, id: r.j.idToken, refresh: r.j.refreshToken, exp: Date.now() + (+r.j.expiresIn || 3600) * 1000 };
+          guardarAuth(n); return n;
+        }
+        throw FBerr(codigoDe('AUTH', r));
+      });
+  }
+  function idLargo() {
+    var L = 'abcdefghijklmnopqrstuvwxyz0123456789', a = [], i;
+    try { var u = new Uint8Array(16); crypto.getRandomValues(u); for (i = 0; i < 16; i++) a.push(L[u[i] % 36]); }
+    catch (e) { a = []; for (i = 0; i < 16; i++) a.push(L[Math.floor(Math.random() * 36)]); }
+    return a.join('');
+  }
+  function fotoLigera(d) {
+    if (!d || d.length <= 700000) return Promise.resolve(d || null);
+    return new Promise(function (ok) {
+      var img = new Image();
+      img.onload = function () {
+        var pasos = [[640, 0.6], [480, 0.5], [360, 0.45]], r = null;
+        for (var i = 0; i < pasos.length; i++) {
+          var k = Math.min(1, pasos[i][0] / Math.max(img.width, img.height));
+          var c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          r = c.toDataURL('image/jpeg', pasos[i][1]);
+          if (r.length <= 700000) return ok(r);
+        }
+        ok(null);
+      };
+      img.onerror = function () { ok(null); };
+      img.src = d;
+    });
+  }
+  function aDoc(ev, uid, foto) {
+    var f = { owner: { stringValue: uid }, nombre: { stringValue: ev.nombre }, fecha: { stringValue: ev.fecha }, hora: { stringValue: ev.hora || '' }, modelo: { stringValue: ev.modelo }, creado: { integerValue: String(ev.creado || Date.now()) }, actualizado: { integerValue: String(Date.now()) } };
+    if (foto) f.foto = { stringValue: foto };
+    return { fields: f };
+  }
+  function deDoc(d) {
+    var f = d && d.fields; if (!f) return null;
+    var g = function (k) { var v = f[k]; if (!v) return null; return v.stringValue !== undefined ? v.stringValue : (v.integerValue !== undefined ? +v.integerValue : null); };
+    var ev = { nombre: String(g('nombre') || '').slice(0, 40), fecha: g('fecha') || '', hora: g('hora') || '', modelo: g('modelo') || 'Digital', foto: g('foto'), creado: g('creado'), actualizado: g('actualizado') };
+    if (!ev.nombre || !/^\d{4}-\d{2}-\d{2}$/.test(ev.fecha) || isNaN(objetivo(ev).getTime())) return null;
+    if (ev.hora && !/^\d{2}:\d{2}$/.test(ev.hora)) ev.hora = '';
+    if (!MODELOS.some(function (m) { return m[0] === ev.modelo; })) ev.modelo = 'Digital';
+    if (!(typeof ev.foto === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(ev.foto))) ev.foto = null;
+    if (typeof ev.creado !== 'number') ev.creado = null;
+    return ev;
+  }
+  function publicar(ev) {
+    return Promise.all([sesion(), fotoLigera(ev.foto)]).then(function (x) {
+      var a = x[0], id = ev.compartido || idLargo();
+      var qs = CAMPOS.map(function (c) { return 'updateMask.fieldPaths=' + c; }).join('&');
+      return pedir(fbUrl(id) + '?' + qs, { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + a.id }, body: JSON.stringify(aDoc(ev, a.uid, x[1])) })
+        .then(function (r) { if (!r.ok) throw FBerr(codigoDe('FS', r)); return id; });
+    });
+  }
+  function leerCompartido(id) {
+    return pedir(fbUrl(id) + '?key=' + FB.key).then(function (r) {
+      if (r.st === 404) return null;
+      if (!r.ok) throw FBerr(codigoDe('FS', r));
+      return deDoc(r.j);
+    });
+  }
+  function dejarDeCompartir(id) {
+    return leerCompartido(id).then(function (d) {
+      if (!d) return;
+      return sesion().then(function (a) {
+        return pedir(fbUrl(id), { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + a.id } });
+      }).then(function (r) { if (!r.ok && r.st !== 404) throw FBerr(codigoDe('FS', r)); });
+    });
+  }
+  function marcar(ev, id) {
+    if (id) ev.compartido = id; else delete ev.compartido;
+    var arr = leer();
+    for (var i = 0; i < arr.length; i++) if (arr[i].id === ev.id) { if (id) arr[i].compartido = id; else delete arr[i].compartido; }
+    guardar(arr);
+  }
+  function enlace(id) { return location.origin + location.pathname.replace(/index\.html$/, '') + '#/c/' + id; }
+  function cerrarSheet() { if (sheetEl && sheetEl.parentNode) sheetEl.parentNode.removeChild(sheetEl); sheetEl = null; }
+  function abrirCompartir(ev, alCambiar) {
+    cerrarSheet();
+    var d = document.createElement('div'); d.className = 'sh'; sheetEl = d;
+    d.innerHTML = '<div class="sh-c"></div>';
+    document.body.appendChild(d);
+    d.addEventListener('click', function (x) { if (x.target === d) cerrarSheet(); });
+    var c = d.firstChild, ocupado = false;
+    function q(id) { return c.querySelector('#' + id); }
+    function msg(id, t) { var el = q(id); if (el) el.textContent = t || ''; }
+    function pintar() {
+      if (sheetEl !== d) return;
+      if (!ev.compartido) {
+        c.innerHTML = '<h2>Compartir este evento</h2><p>Se crea un enlace para <span class="sh-nom">' + esc(ev.nombre) + '</span>. Quien lo abra verá el contador en vivo con la foto y el nombre, sin poder cambiar nada.</p><p>Ojo: cualquier persona que tenga el enlace podrá verlo.</p><div class="sh-e" id="she"></div><button type="button" class="sh-b" id="shCrear">Crear enlace</button><button type="button" class="sh-l" id="shCerrar">Cerrar</button>';
+        q('shCrear').addEventListener('click', function () {
+          if (ocupado) return; ocupado = true;
+          this.disabled = true; this.textContent = 'Creando enlace…'; msg('she', '');
+          publicar(ev).then(function (id) { marcar(ev, id); ocupado = false; if (alCambiar) alCambiar(); pintar(); },
+            function (er) { ocupado = false; if (sheetEl !== d) return; msg('she', textoErr(er)); var b = q('shCrear'); b.disabled = false; b.textContent = 'Reintentar'; });
+        });
+      } else {
+        var u = enlace(ev.compartido);
+        c.innerHTML = '<h2>Evento compartido</h2><p>Manda este enlace. Si cambias el evento aquí, el enlace se actualiza solo.</p><input class="sh-in" id="shUrl" readonly value="' + esc(u) + '"><div class="sh-ok" id="sho"></div><div class="sh-e" id="she"></div>' +
+          (navigator.share ? '<button type="button" class="sh-b v" id="shEnviar">Enviar el enlace</button>' : '') +
+          '<button type="button" class="sh-b" id="shCopiar">Copiar enlace</button><button type="button" class="sh-l r" id="shParar">Dejar de compartir</button><button type="button" class="sh-l" id="shCerrar">Cerrar</button>';
+        var env = q('shEnviar');
+        if (env) env.addEventListener('click', function () {
+          try { navigator.share({ title: 'MyCountDown', text: 'Mira cuánto falta para ' + ev.nombre, url: u }).catch(function () {}); } catch (e) {}
+        });
+        q('shUrl').addEventListener('focus', function () { this.select(); });
+        q('shCopiar').addEventListener('click', function () {
+          var listo = function () { msg('sho', '¡Enlace copiado!'); msg('she', ''); };
+          var viejo = function () { var i = q('shUrl'); i.focus(); i.select(); try { if (document.execCommand('copy')) listo(); else msg('she', 'Mantén pulsado el enlace y elige Copiar.'); } catch (e) { msg('she', 'Mantén pulsado el enlace y elige Copiar.'); } };
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(listo, viejo); else viejo();
+        });
+        q('shParar').addEventListener('click', function () {
+          if (ocupado) return;
+          if (!confirm('¿Dejar de compartir "' + ev.nombre + '"? El enlace dejará de funcionar para todos.')) return;
+          ocupado = true; this.disabled = true; this.textContent = 'Desactivando…'; msg('she', ''); msg('sho', '');
+          dejarDeCompartir(ev.compartido).then(function () { marcar(ev, null); ocupado = false; if (alCambiar) alCambiar(); pintar(); },
+            function (er) { ocupado = false; if (sheetEl !== d) return; msg('she', textoErr(er)); var b = q('shParar'); b.disabled = false; b.textContent = 'Dejar de compartir'; });
+        });
+      }
+      q('shCerrar').addEventListener('click', cerrarSheet);
+    }
+    pintar();
+  }
+  function vCompartido(id) {
+    var mi = epoca, ultima = null;
+    clearTimeout(tRef);
+    function aviso(t1, t2, reint) {
+      tick = null;
+      app.innerHTML = '<div class="vc"><div class="t1">' + esc(t1) + '</div><div class="t2">' + esc(t2) + '</div>' + (reint ? '<button type="button" class="sh-b" id="vcR" style="width:220px">Reintentar</button>' : '') + '<div class="by">MyCountDown · By UlisesFederico</div></div>';
+      if (reint) document.getElementById('vcR').addEventListener('click', function () { vCompartido(id); });
+    }
+    if (!/^[A-Za-z0-9_-]{8,48}$/.test(id)) return aviso('Enlace no válido', 'Pide que te vuelvan a enviar el enlace.');
+    app.innerHTML = '<div class="vc"><div class="t1">Cargando…</div></div>';
+    function cargar(primera) {
+      leerCompartido(id).then(function (ev) {
+        if (mi !== epoca) return;
+        if (!ev) return aviso('Este enlace ya no está disponible', 'Quien lo compartió pudo haberlo desactivado.');
+        if (primera || ev.actualizado !== ultima) { ultima = ev.actualizado; ev.solo = true; if (partes(ev)) vContador(ev); else vHoy(ev); }
+        tRef = setTimeout(function () { cargar(false); }, 60000);
+      }, function (er) {
+        if (mi !== epoca) return;
+        if (primera) aviso('No pude abrirlo', er.cod === 'RED' ? 'Parece que no hay internet. Conéctate y vuelve a intentar.' : 'Hubo un problema (código: ' + er.cod + ').', true);
+        else tRef = setTimeout(function () { cargar(false); }, 60000);
+      });
+    }
+    cargar(true);
+  }
 
   function objetivo(ev) {
     var p = ev.fecha.split('-');
@@ -333,7 +551,7 @@
         '<div class="preg">¿Qué quieres hacer?</div>' +
         '<a class="grande rojo" href="#/nuevo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Nuevo evento</a>' +
         '<a class="grande morado" href="#/eventos"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Mis eventos</a>' +
-        '<div class="pie"><span>versión 3C</span><span>By UlisesFederico</span></div>' +
+        '<div class="pie"><span>versión 4A</span><span>By UlisesFederico</span></div>' +
       '</div>';
   }
 
@@ -434,13 +652,31 @@
         arr.push({ id: nuevoId(), nombre: nombre, fecha: fecha, hora: hora, modelo: sel, foto: foto, creado: Date.now() });
       }
       if (!guardar(arr)) { $('err').textContent = 'No se pudo guardar: no hay espacio suficiente. Prueba con una foto más pequeña.'; return; }
+      var cur = null;
+      for (var j = 0; j < arr.length; j++) if (edit && arr[j].id === e.id) cur = arr[j];
+      if (cur && cur.compartido) {
+        var bt = $('guardar'); bt.disabled = true; bt.textContent = 'Actualizando enlace…'; $('err').textContent = '';
+        publicar(cur).then(function () { location.hash = '#/eventos'; }, function (er) {
+          if (!document.getElementById('guardar')) return;
+          bt.disabled = false; bt.textContent = 'Guardar cambios';
+          $('err').textContent = 'Se guardó en este aparato, pero el enlace compartido no se actualizó (' + corto(er) + '). Toca Guardar para reintentar o Cancelar para salir.';
+        });
+        return;
+      }
       location.hash = '#/eventos';
     });
     if (edit) {
       $('eliminar').addEventListener('click', function () {
-        if (!confirm('¿Eliminar "' + e.nombre + '"? No se puede deshacer.')) return;
-        guardar(leer().filter(function (x) { return x.id !== e.id; }));
-        location.hash = '#/eventos';
+        var comp = !!e.compartido;
+        if (!confirm('¿Eliminar "' + e.nombre + '"? ' + (comp ? 'También dejará de funcionar el enlace compartido. ' : '') + 'No se puede deshacer.')) return;
+        var fin = function () { guardar(leer().filter(function (x) { return x.id !== e.id; })); location.hash = '#/eventos'; };
+        if (!comp) return fin();
+        var be = $('eliminar'); be.disabled = true; be.textContent = 'Eliminando…';
+        dejarDeCompartir(e.compartido).then(fin, function (er) {
+          if (!document.getElementById('eliminar')) return;
+          if (confirm('No pude desactivar el enlace compartido (' + corto(er) + '). Si eliminas de todos modos, el enlace seguirá funcionando. ¿Eliminar igual?')) fin();
+          else { be.disabled = false; be.textContent = 'Eliminar este evento'; }
+        });
       });
     }
   }
@@ -516,9 +752,11 @@
     if (t.a) h += orb(t.a) + orb(t.b);
     h += '<div class="lienzo" id="lienzo">';
     if (t.aro) h += '<div class="aro a"></div>' + (t.aro === 2 ? '<div class="aro b"></div>' : '');
-    h += '<a class="bt izq" href="#/eventos" aria-label="Volver">' + ic1 + '</a>' +
+    var ic3 = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg>';
+    if (!ev.solo) h += '<a class="bt izq" href="#/eventos" aria-label="Volver">' + ic1 + '</a>' +
          '<a class="bt der" href="#/editar/' + encodeURIComponent(ev.id) + '" aria-label="Editar evento">' + ic2 + '</a>' +
-         '<div class="k-cent">' +
+         (verde ? '' : '<button type="button" class="bt cmp' + (ev.compartido ? ' on' : '') + '" id="btCmp" aria-label="Compartir evento">' + ic3 + '</button>');
+    h += '<div class="k-cent">' +
            '<div class="k-falt">FALTAN</div>' +
            '<div class="k-gw"><div class="k-bx">' + extras(k, true) + '<div class="k-num" id="bigVal">00</div></div><div class="k-lbl" id="bigLbl">DIAS</div></div>' +
            '<div class="k-fila" id="fila"></div>';
@@ -537,6 +775,8 @@
     var cp = document.getElementById('cp');
     if (t.foto && ev.foto) document.getElementById('cpFoto').style.backgroundImage = 'url("' + ev.foto + '")';
     ajustarLienzo();
+    var bc = document.getElementById('btCmp');
+    if (bc) bc.addEventListener('click', function () { abrirCompartir(ev, function () { bc.classList.toggle('on', !!ev.compartido); }); });
     if (verde) {
       var tm = null;
       var ocultar = function () { cp.classList.remove('ver'); };
@@ -552,7 +792,7 @@
     var ultimo = -1;
     function upd() {
       var v = partes(ev);
-      if (!v) { ruta(); return; }
+      if (!v) { if (ev.solo) { tick = null; vHoy(ev); } else ruta(); return; }
       var bi = v[0] > 0 ? 0 : v[1] > 0 ? 1 : v[2] > 0 ? 2 : 3;
       var bv = dos(v[bi]), big = document.getElementById('bigVal');
       if (!big) return;
@@ -597,13 +837,13 @@
         '<h1>' + (mismo ? '¡Hoy es el gran día!' : 'Este evento ya pasó') + '</h1>' +
         '<div class="nom2">' + esc(ev.nombre.toUpperCase()) + '</div>' +
       '</div>' +
-      '<div class="abajo"><a class="volver" href="#/eventos">Volver a mis eventos</a><a class="edit2" href="#/editar/' + encodeURIComponent(ev.id) + '">Cambiar la fecha</a></div></div>';
+      (ev.solo ? '' : '<div class="abajo"><a class="volver" href="#/eventos">Volver a mis eventos</a><a class="edit2" href="#/editar/' + encodeURIComponent(ev.id) + '">Cambiar la fecha</a></div>') + '</div>';
     if (ev.foto) document.getElementById('cpFoto').style.backgroundImage = 'url("' + ev.foto + '")';
   }
 
   /* ---------- rutas ---------- */
   function ruta() {
-    clearTimeout(tPortada);
+    clearTimeout(tPortada); clearTimeout(tRef); cerrarSheet(); epoca++;
     tick = null;
     var h = location.hash || '#/';
     window.scrollTo(0, 0);
@@ -611,6 +851,7 @@
     if (h === '#/menu') return vMenu();
     if (h === '#/nuevo') return vForm(null);
     if (h === '#/eventos') return vEventos();
+    if (h.indexOf('#/c/') === 0) { var cid = ''; try { cid = decodeURIComponent(h.slice(4)); } catch (x) {} return vCompartido(cid); }
     if (h.indexOf('#/ver/') === 0) {
       var vid = decodeURIComponent(h.slice(6));
       var vev = leer().filter(function (x) { return x.id === vid; })[0];

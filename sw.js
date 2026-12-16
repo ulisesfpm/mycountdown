@@ -1,6 +1,6 @@
 // Guarda los archivos de la app para que abra sin internet.
 // Cada vez que cambies la app, sube el número de VERSION.
-const VERSION = 'mycd-v5';
+const VERSION = 'mycd-v6';
 const ARCHIVOS = [
   './',
   'index.html',
@@ -24,6 +24,7 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  if (new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(
     caches.match(e.request, { ignoreSearch: true }).then((guardado) => {
       return guardado || fetch(e.request).catch(() => caches.match('index.html'));
