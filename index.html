@@ -186,6 +186,7 @@
   .m-rosa .k-plbl, .m-negro .k-plbl, .m-verde .k-plbl { font-size: 14px; }
   .m-rosa .k-para, .m-negro .k-para, .m-verde .k-para { margin-top: 0; }
   .m-rosa .k-p1, .m-negro .k-p1, .m-verde .k-p1 { font-size: 26px; letter-spacing: 8px; }
+  .k-ttl.ml { line-height: 1.12; }
   .k-ttl { line-height: 1.05; letter-spacing: 1px; margin-top: 4px; white-space: nowrap; }
   .k-pill2 { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; }
   .k-pill2 span { font-size: 14px; font-weight: 800; padding: 6px 14px; border-radius: 20px; }
@@ -551,7 +552,7 @@
         '<div class="preg">¿Qué quieres hacer?</div>' +
         '<a class="grande rojo" href="#/nuevo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Nuevo evento</a>' +
         '<a class="grande morado" href="#/eventos"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Mis eventos</a>' +
-        '<div class="pie"><span>versión 4A</span><span>By UlisesFederico</span></div>' +
+        '<div class="pie"><span>versión 4A2</span><span>By UlisesFederico</span></div>' +
       '</div>';
   }
 
@@ -684,6 +685,21 @@
 
   /* ---------- contador a pantalla completa (8 modelos) ---------- */
   var ETQ = ['DIAS', 'HORAS', 'MINUTOS', 'SEGUNDOS'];
+  /* parte un nombre largo en L lineas lo mas parejas posible (solo Rosa y Negro) */
+  function partir(txt, L) {
+    var w = txt.split(' '), n = w.length, mejor = null;
+    if (L === 1 || n < 2) return [txt];
+    function prueba(corte) {
+      var ls = [], ini = 0, i;
+      for (i = 0; i < corte.length; i++) { ls.push(w.slice(ini, corte[i]).join(' ')); ini = corte[i]; }
+      ls.push(w.slice(ini).join(' '));
+      var m = 0; ls.forEach(function (x) { m = Math.max(m, x.length); });
+      if (!mejor || m < mejor.m) mejor = { m: m, ls: ls };
+    }
+    if (L === 2) { for (var a = 1; a < n; a++) prueba([a]); }
+    else { for (var b = 1; b < n - 1; b++) for (var c = b + 1; c < n; c++) prueba([b, c]); }
+    return mejor ? mejor.ls : [txt];
+  }
   var MAXV = [30, 24, 60, 60];
   function orb(css) { return '<div class="orb2" style="' + css + '"></div>'; }
   var TEMAS = {
@@ -746,7 +762,14 @@
     var ic1 = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
     var ic2 = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
     var fs = k === 'progreso' ? (n <= 12 ? 38 : n <= 20 ? 30 : 26) : (n <= 12 ? 44 : n <= 20 ? 34 : 26);
-    var tf = k === 'rosa' ? Math.min(60, Math.floor(330 / (n * 0.75))) : k === 'negro' ? Math.min(56, Math.floor(330 / (n * 0.85))) : Math.min(76, Math.floor(330 / (n * 0.5)));
+    var lineas = [nombre];
+    if (k === 'rosa' || k === 'negro') {
+      var nl = n <= 14 ? 1 : n <= 30 ? 2 : 3;
+      lineas = partir(nombre, nl);
+      if (nl === 2 && Math.max.apply(null, lineas.map(function (x) { return x.length; })) > 19) lineas = partir(nombre, 3);
+    }
+    var mx = Math.max.apply(null, lineas.map(function (x) { return x.length; }));
+    var tf = k === 'rosa' ? Math.min(60, Math.floor(330 / (mx * 0.75))) : k === 'negro' ? Math.min(56, Math.floor(330 / (mx * 0.85))) : Math.min(76, Math.floor(330 / (n * 0.5)));
     var h = '<div class="cp m-' + k + (verde ? ' ver' : '') + '" id="cp">';
     if (t.foto) h += '<div class="cp-foto" id="cpFoto"></div><div class="cp-vel" style="background:' + t.vel + '"></div>';
     if (t.a) h += orb(t.a) + orb(t.b);
@@ -761,7 +784,7 @@
            '<div class="k-gw"><div class="k-bx">' + extras(k, true) + '<div class="k-num" id="bigVal">00</div></div><div class="k-lbl" id="bigLbl">DIAS</div></div>' +
            '<div class="k-fila" id="fila"></div>';
     if (t.big) {
-      h += '<div class="k-para"><div class="k-p1">PARA</div><div class="k-ttl" style="font-size:' + tf + 'px">' + esc(nombre) + '</div>' +
+      h += '<div class="k-para"><div class="k-p1">PARA</div><div class="k-ttl' + (lineas.length > 1 ? ' ml' : '') + '" style="font-size:' + tf + 'px">' + lineas.map(esc).join('<br>') + '</div>' +
            (verde ? '<div class="k-fe">' + esc(fechaLarga(ev)) + '</div>' : '') + '</div>';
     } else {
       h += '<div class="k-para"><div class="k-p1">PARA</div><h1 style="font-size:' + fs + 'px">' + esc(nombre) + '</h1><div class="k-fe">' + esc(fechaLarga(ev)) + '</div></div>';
